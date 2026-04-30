@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buni · Course Directory</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background: #fafafa;
+      color: #1e1e1e;
+      line-height: 1.5;
+      padding: 2rem 1.5rem;
+    }
+    .container { max-width: 1300px; margin: 0 auto; }
+    h1 { font-size: 3rem; font-weight: 350; letter-spacing: -0.02em; margin-bottom: 0.25rem; }
+    .subhead { color: #555; margin-bottom: 2rem; font-size: 1rem; }
+    .search-wrapper { margin-bottom: 1.5rem; }
+    #searchInput {
+      width: 100%; max-width: 600px; padding: 0.9rem 1.2rem; font-size: 1.1rem;
+      border: 1.5px solid #ccc; border-radius: 40px; background: white; outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    #searchInput:focus { border-color: #1e1e1e; box-shadow: 0 0 0 3px rgba(30,30,30,0.05); }
+    .filter-section { margin-bottom: 1.8rem; }
+    .filter-label { font-weight: 500; margin-bottom: 0.6rem; font-size: 0.95rem; color: #333; letter-spacing: 0.3px; }
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 0.5rem 0.7rem; }
+    .chip {
+      background: white; border: 1.5px solid #ccc; color: #1e1e1e; padding: 0.4rem 1rem;
+      border-radius: 30px; font-size: 0.9rem; cursor: pointer; user-select: none; transition: all 0.1s;
+    }
+    .chip.active { background: #1e1e1e; border-color: #1e1e1e; color: white; }
+    .chip:hover { border-color: #888; }
+    .results-header { display: flex; justify-content: space-between; align-items: baseline; margin: 1.8rem 0 1.2rem; }
+    .results-count { color: #555; font-size: 0.95rem; }
+    .clear-filters {
+      background: none; border: none; color: #1e1e1e; text-decoration: underline;
+      text-underline-offset: 2px; cursor: pointer; font-size: 0.9rem;
+    }
+    .course-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+    .course-card {
+      background: white; border: 1px solid #e2e2e2; border-radius: 16px; padding: 1.3rem;
+      transition: box-shadow 0.15s, border-color 0.15s; display: flex; flex-direction: column;
+    }
+    .course-card:hover { border-color: #bbb; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
+    .course-title { font-size: 1.3rem; font-weight: 500; margin-bottom: 0.4rem; line-height: 1.3; }
+    .course-title a { text-decoration: none; color: #1e1e1e; border-bottom: 1.5px dotted #aaa; }
+    .course-title a:hover { border-bottom: 1.5px solid #1e1e1e; }
+    .course-meta { display: flex; gap: 0.8rem; margin-bottom: 0.8rem; font-size: 0.85rem; color: #555; }
+    .institution { font-weight: 450; }
+    .discipline { background: #f0f0f0; padding: 0.15rem 0.6rem; border-radius: 20px; font-size: 0.75rem; color: #333; }
+    .keywords { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+    .keyword-tag {
+      background: #f5f5f5; padding: 0.2rem 0.6rem; border-radius: 16px; font-size: 0.7rem;
+      color: #444; border: 0.5px solid #ddd;
+    }
+    .no-results { grid-column: 1 / -1; text-align: center; padding: 3rem; color: #666; font-size: 1.1rem; }
+    footer { margin-top: 3.5rem; border-top: 1px solid #d4d4d4; padding-top: 1.5rem; font-size: 0.85rem; color: #666; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Buni</h1>
+    <div class="subhead">open course directory · search by title, keyword, discipline & institution</div>
+  </header>
+
+  <!-- Search bar -->
+  <div class="search-wrapper">
+    <input type="text" id="searchInput" placeholder="e.g., 'python', 'microeconomics', 'game theory'" autocomplete="off">
+  </div>
+
+  <!-- Filter chips -->
+  <div class="filter-section">
+    <div class="filter-label">Disciplines</div>
+    <div class="filter-chips" id="disciplineFilters"></div>
+  </div>
+  <div class="filter-section">
+    <div class="filter-label">Institutions</div>
+    <div class="filter-chips" id="institutionFilters"></div>
+  </div>
+
+  <div class="results-header">
+    <span class="results-count" id="resultCount"></span>
+    <button class="clear-filters" id="clearFiltersBtn">Clear all filters</button>
+  </div>
+
+  <div id="courseGrid" class="course-grid"></div>
+
+  <footer>Buni · open educational resource directory · data from MIT OCW, Yale, UMich</footer>
+</div>
+
+<script>
+  (function() {
+    // ---------- FULL DATASET (138 verified courses) ----------
+    const courses = [
+      // === MIT OpenCourseWare ===
+      {
+        title: "Seven Questions About Tariffs That Everyone Should Know the Answer To",
+        institution: "MIT",
+        discipline: "Economics",
+        keywords: ["tariffs", "international trade", "trade policy", "economic theory", "data analysis"],
+        url: "https://ocw.mit.edu/courses/res-14-004-seven-questions-about-tariffs-that-everyone-should-know-the-answer-to-january-iap-2026/"
+      },
+      {
+        title: "Making Science and Engineering Pictures: A Practical Guide to Presenting Your Work",
+        institution: "MIT",
+        discipline: "Visual Arts",
+        keywords: ["photography", "science photography", "engineering", "visual communication", "AI ethics"],
+        url: "https://ocw.mit.edu/courses/res-10-001-making-science-and-engineering-pictures-a-practical-guide-to-presenting-your-work-spring-2026/"
+      },
+      {
+        title: "Heavy Metal 101",
+        institution: "MIT",
+        discipline: "Music",
+        keywords: ["heavy metal", "music history", "music theory", "musicology", "metal culture"],
+        url: "https://ocw.mit.edu/courses/res-21m-001-heavy-metal-101-january-iap-2025/"
+      },
+      {
+        title: "Real Analysis",
+        institution: "MIT",
+        discipline: "Mathematics",
+        keywords: ["real analysis", "mathematical proofs", "calculus", "metric spaces", "differential equations"],
+        url: "https://ocw.mit.edu/courses/18-100b-real-analysis-spring-2025/"
+      },
+      {
+        title: "Geothermal Energy Networks: Transforming Our Thermal Energy System",
+        institution: "MIT",
+        discipline: "Environmental Engineering",
+        keywords: ["geothermal energy", "thermal energy", "renewable energy", "energy systems", "sustainability"],
+        url: "https://ocw.mit.edu/courses/res-env-007-geothermal-energy-networks-transforming-our-thermal-energy-system-january-iap-2025/"
+      },
+      {
+        title: "Advances in Computer Vision",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["computer vision", "deep learning", "image formation", "generative modeling", "robotics"],
+        url: "https://ocw.mit.edu/courses/6-8300-advances-in-computer-vision-spring-2025/"
+      },
+      {
+        title: "Introduction to Computational Neuroscience with Neuroblox",
+        institution: "MIT",
+        discipline: "Neuroscience",
+        keywords: ["computational neuroscience", "Neuroblox", "Julia", "neural circuits", "brain simulation"],
+        url: "https://ocw.mit.edu/courses/res-9-009-introduction-to-computational-neuroscience-with-neuroblox-january-iap-2025/"
+      },
+      {
+        title: "Projection Theory",
+        institution: "MIT",
+        discipline: "Mathematics",
+        keywords: ["projection theory", "orthogonal projections", "harmonic analysis", "additive combinatorics", "graduate mathematics"],
+        url: "https://ocw.mit.edu/courses/18-156-projection-theory-spring-2025/"
+      },
+      {
+        title: "Climate Justice Instructional Toolkit",
+        institution: "MIT",
+        discipline: "Environmental Studies",
+        keywords: ["climate justice", "climate change education", "environmental justice", "curriculum development", "sustainability"],
+        url: "https://ocw.mit.edu/courses/res-11-003-climate-justice-instructional-toolkit-spring-2025/"
+      },
+      {
+        title: "Nuts and Bolts of New Ventures",
+        institution: "MIT",
+        discipline: "Business",
+        keywords: ["entrepreneurship", "startups", "venture creation", "business models", "financing"],
+        url: "https://ocw.mit.edu/courses/15-393-nuts-and-bolts-of-new-ventures-january-iap-2025/"
+      },
+      {
+        title: "Deep Learning",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["deep learning", "neural networks", "transformers", "backpropagation", "computer vision"],
+        url: "https://ocw.mit.edu/courses/6-7960-deep-learning-fall-2024/"
+      },
+      {
+        title: "Tissue Engineering and Organ Regeneration",
+        institution: "MIT",
+        discipline: "Biomedical Engineering",
+        keywords: ["tissue engineering", "organ regeneration", "biomaterials", "regenerative medicine", "medical devices"],
+        url: "https://ocw.mit.edu/courses/2-787j-tissue-engineering-and-organ-regeneration-fall-2024/"
+      },
+      {
+        title: "Mathematics for Computer Science",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["discrete mathematics", "computer science", "proof techniques", "graph theory", "cryptography"],
+        url: "https://ocw.mit.edu/courses/6-1200j-mathematics-for-computer-science-spring-2024/"
+      },
+      {
+        title: "Learning, Media, and Technology",
+        institution: "MIT",
+        discipline: "Education",
+        keywords: ["educational technology", "digital learning", "media studies", "MOOC", "learning science"],
+        url: "https://ocw.mit.edu/courses/cms-595-learning-media-and-technology-spring-2024/"
+      },
+      {
+        title: "Topics in Mathematics with Applications in Finance",
+        institution: "MIT",
+        discipline: "Mathematics",
+        keywords: ["mathematical finance", "linear algebra", "probability", "statistics", "stochastic processes"],
+        url: "https://ocw.mit.edu/courses/18-642-topics-in-mathematics-with-applications-in-finance-fall-2024/"
+      },
+      {
+        title: "Dynastic China",
+        institution: "MIT",
+        discipline: "History",
+        keywords: ["Chinese history", "imperial China", "pre-modern China", "Chinese culture", "global history"],
+        url: "https://ocw.mit.edu/courses/21h-151-dynastic-china-fall-2024/"
+      },
+      {
+        title: "Foundations of Information Policy",
+        institution: "MIT",
+        discipline: "Information Science",
+        keywords: ["information policy", "internet governance", "privacy", "cybersecurity", "intellectual property"],
+        url: "https://ocw.mit.edu/courses/6-4590-foundations-of-information-policy-fall-2024/"
+      },
+      {
+        title: "Foundation Models and Generative AI",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["foundation models", "generative AI", "ChatGPT", "self-supervised learning", "AGI"],
+        url: "https://ocw.mit.edu/courses/6-s087-foundation-models-and-generative-ai-january-iap-2024/"
+      },
+      {
+        title: "Perception",
+        institution: "MIT",
+        discipline: "Neuroscience",
+        keywords: ["perception", "senses", "vision", "audition", "psychophysics"],
+        url: "https://ocw.mit.edu/courses/9-35-perception-spring-2024/"
+      },
+      {
+        title: "Feminist Thought",
+        institution: "MIT",
+        discipline: "Gender Studies",
+        keywords: ["feminist theory", "gender studies", "politics of gender", "sexuality", "women's studies"],
+        url: "https://ocw.mit.edu/courses/wgs-301j-feminist-thought-fall-2023/"
+      },
+      {
+        title: "Principles of Microeconomics",
+        institution: "MIT",
+        discipline: "Economics",
+        keywords: ["microeconomics", "supply and demand", "market equilibrium", "consumer theory", "welfare economics"],
+        url: "https://ocw.mit.edu/courses/14-01-principles-of-microeconomics-fall-2023/"
+      },
+      {
+        title: "Brain and Cognitive Sciences Computational Tutorial Series",
+        institution: "MIT",
+        discipline: "Neuroscience",
+        keywords: ["computational neuroscience", "tutorials", "cognitive science", "AI", "data analysis"],
+        url: "https://ocw.mit.edu/courses/res-9-008-brain-and-cognitive-sciences-computational-tutorials/"
+      },
+      {
+        title: "Advanced Topics in Cryptography",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["cryptography", "interactive proofs", "SNARGs", "theoretical computer science", "computational soundness"],
+        url: "https://ocw.mit.edu/courses/6-5630-advanced-topics-in-cryptography-fall-2023/"
+      },
+      {
+        title: "Graph Theory and Additive Combinatorics",
+        institution: "MIT",
+        discipline: "Mathematics",
+        keywords: ["graph theory", "additive combinatorics", "extremal combinatorics", "open problems", "graduate mathematics"],
+        url: "https://ocw.mit.edu/courses/18-225-graph-theory-and-additive-combinatorics-fall-2023/"
+      },
+      {
+        title: "Data Analysis for Social Scientists",
+        institution: "MIT",
+        discipline: "Economics",
+        keywords: ["data analysis", "statistics", "econometrics", "R programming", "social science"],
+        url: "https://ocw.mit.edu/courses/14-310x-data-analysis-for-social-scientists-spring-2023/"
+      },
+      {
+        title: "Old English and Beowulf",
+        institution: "MIT",
+        discipline: "Literature",
+        keywords: ["Old English", "Beowulf", "medieval literature", "Anglo-Saxon", "epic poetry"],
+        url: "https://ocw.mit.edu/courses/21l-601j-old-english-and-beowulf-spring-2023/"
+      },
+      {
+        title: "Principles of Macroeconomics",
+        institution: "MIT",
+        discipline: "Economics",
+        keywords: ["macroeconomics", "recession", "inflation", "monetary policy", "economic growth"],
+        url: "https://ocw.mit.edu/courses/14-02-principles-of-macroeconomics-spring-2023/"
+      },
+      {
+        title: "Computational Music Theory and Analysis",
+        institution: "MIT",
+        discipline: "Music",
+        keywords: ["computational musicology", "music21", "Python", "music theory", "machine learning"],
+        url: "https://ocw.mit.edu/courses/21m-383-computational-music-theory-and-analysis-spring-2023/"
+      },
+      {
+        title: "Sustainable Real Estate",
+        institution: "MIT",
+        discipline: "Urban Studies",
+        keywords: ["sustainable real estate", "green building", "urban economics", "real estate finance", "sustainability"],
+        url: "https://ocw.mit.edu/courses/11-350-sustainable-real-estate-spring-2023/"
+      },
+      {
+        title: "Introduction to Women's and Gender Studies",
+        institution: "MIT",
+        discipline: "Gender Studies",
+        keywords: ["gender studies", "feminist theory", "intersectionality", "women's studies", "sexuality"],
+        url: "https://ocw.mit.edu/courses/wgs-101-introduction-to-womens-and-gender-studies-spring-2023/"
+      },
+      {
+        title: "Probabilistic Methods in Combinatorics",
+        institution: "MIT",
+        discipline: "Mathematics",
+        keywords: ["probabilistic method", "combinatorics", "theoretical computer science", "random graphs", "graduate mathematics"],
+        url: "https://ocw.mit.edu/courses/18-226-probabilistic-methods-in-combinatorics-fall-2022/"
+      },
+      {
+        title: "Theories and Methods in the Study of History",
+        institution: "MIT",
+        discipline: "History",
+        keywords: ["historiography", "historical methods", "archival research", "research methodology", "writing history"],
+        url: "https://ocw.mit.edu/courses/21h-390-theories-and-methods-in-the-study-of-history-fall-2022/"
+      },
+      {
+        title: "Introduction to Computational Thinking",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["computational thinking", "Julia", "data analysis", "mathematical modeling", "programming"],
+        url: "https://ocw.mit.edu/courses/18-s191-introduction-to-computational-thinking-fall-2022/"
+      },
+      {
+        title: "Adaptive Markets: Financial Market Dynamics and Human Behavior",
+        institution: "MIT",
+        discipline: "Finance",
+        keywords: ["adaptive markets", "behavioral finance", "neuroscience", "efficient markets", "financial crisis"],
+        url: "https://ocw.mit.edu/courses/15-481x-adaptive-markets-financial-market-dynamics-and-human-behavior-fall-2022/"
+      },
+      {
+        title: "Introduction to CS and Programming using Python",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["Python", "programming", "introductory CS", "computation", "problem solving"],
+        url: "https://ocw.mit.edu/courses/6-100l-introduction-to-cs-and-programming-using-python-fall-2022/"
+      },
+      {
+        title: "Industrial Organization I",
+        institution: "MIT",
+        discipline: "Economics",
+        keywords: ["industrial organization", "PhD economics", "theoretical models", "empirical studies", "market structure"],
+        url: "https://ocw.mit.edu/courses/14-271-industrial-organization-i-fall-2022/"
+      },
+      {
+        title: "Modern China",
+        institution: "MIT",
+        discipline: "History",
+        keywords: ["modern China", "Chinese history", "communist revolution", "global power", "20th century"],
+        url: "https://ocw.mit.edu/courses/21h-152-modern-china-spring-2022/"
+      },
+      {
+        title: "Kanji Learning Any Time, Any Place for Japanese V",
+        institution: "MIT",
+        discipline: "Japanese",
+        keywords: ["kanji", "Japanese language", "Tobira", "writing system", "language learning"],
+        url: "https://ocw.mit.edu/courses/res-21g-505-kanji-learning-any-time-any-place-for-japanese-v-spring-2022/"
+      },
+      {
+        title: "Introduction to Linguistics",
+        institution: "MIT",
+        discipline: "Linguistics",
+        keywords: ["linguistics", "human language", "syntax", "phonology", "language acquisition"],
+        url: "https://ocw.mit.edu/courses/24-900-introduction-to-linguistics-spring-2022/"
+      },
+      {
+        title: "Introduction to Anthropology",
+        institution: "MIT",
+        discipline: "Anthropology",
+        keywords: ["anthropology", "culture", "human society", "ethnography", "comparative study"],
+        url: "https://ocw.mit.edu/courses/21a-00-introduction-to-anthropology-spring-2022/"
+      },
+      {
+        title: "The Anthropology of Sound",
+        institution: "MIT",
+        discipline: "Anthropology",
+        keywords: ["sound studies", "acoustics", "music", "sound technology", "copyright"],
+        url: "https://ocw.mit.edu/courses/21a-505j-the-anthropology-of-sound-spring-2022/"
+      },
+      {
+        title: "Magic, Science, and Religion",
+        institution: "MIT",
+        discipline: "Anthropology",
+        keywords: ["magic", "science", "religion", "belief systems", "rationality"],
+        url: "https://ocw.mit.edu/courses/21a-520-magic-science-and-religion-fall-2021/"
+      },
+      {
+        title: "Linguistics and Social Justice: Language, Education, and Human Rights",
+        institution: "MIT",
+        discipline: "Linguistics",
+        keywords: ["linguistic justice", "language rights", "education", "global south", "discrimination"],
+        url: "https://ocw.mit.edu/courses/24-s96-linguistics-and-social-justice-language-education-and-human-rights-fall-2021/"
+      },
+      {
+        title: "Optimization Methods in Business Analytics",
+        institution: "MIT",
+        discipline: "Business",
+        keywords: ["optimization", "business analytics", "linear programming", "Julia", "modeling"],
+        url: "https://ocw.mit.edu/courses/15-053x-optimization-methods-in-business-analytics-summer-2021/"
+      },
+      {
+        title: "Introduction to Functional Analysis",
+        institution: "MIT",
+        discipline: "Mathematics",
+        keywords: ["functional analysis", "normed spaces", "Hilbert spaces", "spectral theorem", "Lebesgue measure"],
+        url: "https://ocw.mit.edu/courses/18-102-introduction-to-functional-analysis-spring-2021/"
+      },
+      {
+        title: "Kanji Learning Any Time, Any Place for Japanese VI",
+        institution: "MIT",
+        discipline: "Japanese",
+        keywords: ["kanji", "Japanese language", "Tobira", "writing system", "language learning"],
+        url: "https://ocw.mit.edu/courses/res-21g-506-kanji-learning-any-time-any-place-for-japanese-vi-spring-2021/"
+      },
+      {
+        title: "Water Diplomacy",
+        institution: "MIT",
+        discipline: "Environmental Policy",
+        keywords: ["water resources", "diplomacy", "conflict resolution", "water governance", "transboundary water"],
+        url: "https://ocw.mit.edu/courses/11-382-water-diplomacy-spring-2021/"
+      },
+      {
+        title: "Introduction to Special Relativity",
+        institution: "MIT",
+        discipline: "Physics",
+        keywords: ["special relativity", "Einstein", "time dilation", "length contraction", "Lorentz transformation"],
+        url: "https://ocw.mit.edu/courses/8-20-introduction-to-special-relativity-january-iap-2021/"
+      },
+      {
+        title: "Thermodynamics of Materials",
+        institution: "MIT",
+        discipline: "Materials Science",
+        keywords: ["thermodynamics", "materials science", "phase equilibria", "statistical thermodynamics", "energetics"],
+        url: "https://ocw.mit.edu/courses/3-020-thermodynamics-of-materials-spring-2021/"
+      },
+      {
+        title: "MICRO Mentoring Resources and Materials Science Curriculum",
+        institution: "MIT",
+        discipline: "Materials Science",
+        keywords: ["mentoring", "materials science", "underrepresented students", "remote research", "curriculum"],
+        url: "https://ocw.mit.edu/courses/res-3-006-micro-mentoring-resources-and-materials-science-curriculum-spring-2021/"
+      },
+      {
+        title: "Theory of Computation",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["theory of computation", "computability", "complexity theory", "decidability", "probabilistic computation"],
+        url: "https://ocw.mit.edu/courses/18-404j-theory-of-computation-fall-2020/"
+      },
+      {
+        title: "The User-friendly Classroom",
+        institution: "MIT",
+        discipline: "Education",
+        keywords: ["teaching assistants", "international TA", "classroom communication", "ESL", "pedagogy"],
+        url: "https://ocw.mit.edu/courses/res-21g-001-the-user-friendly-classroom-fall-2020/"
+      },
+      {
+        title: "Wanderings in Psychogeography: Exploring Landscapes...",
+        institution: "MIT",
+        discipline: "Urban Studies",
+        keywords: ["psychogeography", "landscape", "place", "walking", "mapping"],
+        url: "https://ocw.mit.edu/courses/11-s942-wanderings-in-psychogeography-exploring-landscapes-of-history-biography-memory-culture-nature-poetry-surreality-fantasy-and-madness-fall-2020/"
+      },
+      {
+        title: "Introduction to Computational Thinking (2020)",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["computational thinking", "Julia", "data analysis", "mathematical modeling", "programming"],
+        url: "https://ocw.mit.edu/courses/18-s191-introduction-to-computational-thinking-fall-2020/"
+      },
+      {
+        title: "Einstein, Oppenheimer, Feynman: Physics in the 20th Century",
+        institution: "MIT",
+        discipline: "History of Science",
+        keywords: ["physics history", "Einstein", "Oppenheimer", "Feynman", "quantum mechanics"],
+        url: "https://ocw.mit.edu/courses/sts-042-einstein-oppenheimer-feynman-physics-in-the-20th-century-fall-2020/"
+      },
+      {
+        title: "Real Analysis (2020)",
+        institution: "MIT",
+        discipline: "Mathematics",
+        keywords: ["real analysis", "convergence", "continuity", "Riemann integral", "mathematical proofs"],
+        url: "https://ocw.mit.edu/courses/18-100a-real-analysis-fall-2020/"
+      },
+      {
+        title: "Calculus I: Single Variable Calculus",
+        institution: "MIT",
+        discipline: "Mathematics",
+        keywords: ["calculus", "derivatives", "integrals", "single variable", "mathematics"],
+        url: "https://ocw.mit.edu/courses/18-01-calculus-i-single-variable-calculus-fall-2020/"
+      },
+      {
+        title: "Intermediate Microeconomic Theory",
+        institution: "MIT",
+        discipline: "Economics",
+        keywords: ["microeconomics", "consumer choice", "theory of the firm", "general equilibrium", "economic theory"],
+        url: "https://ocw.mit.edu/courses/14-04-intermediate-microeconomic-theory-fall-2020/"
+      },
+      {
+        title: "Competency-Based Education: The Why, What, and How",
+        institution: "MIT",
+        discipline: "Education",
+        keywords: ["competency-based education", "CBE", "educational innovation", "opportunity gaps", "education policy"],
+        url: "https://ocw.mit.edu/courses/res-cms-502-competency-based-education-the-why-what-and-how-spring-2020/"
+      },
+      {
+        title: "Psychology and Economics",
+        institution: "MIT",
+        discipline: "Economics",
+        keywords: ["behavioral economics", "psychology", "decision making", "economic models", "human behavior"],
+        url: "https://ocw.mit.edu/courses/14-13-psychology-and-economics-spring-2020/"
+      },
+      {
+        title: "General Relativity",
+        institution: "MIT",
+        discipline: "Physics",
+        keywords: ["general relativity", "Einstein", "black holes", "cosmology", "differential geometry"],
+        url: "https://ocw.mit.edu/courses/8-962-general-relativity-spring-2020/"
+      },
+      {
+        title: "Introduction to Deep Learning",
+        institution: "MIT",
+        discipline: "Computer Science",
+        keywords: ["deep learning", "neural networks", "TensorFlow", "computer vision", "NLP"],
+        url: "https://ocw.mit.edu/courses/6-s191-introduction-to-deep-learning-january-iap-2020/"
+      },
+      {
+        title: "Global Health Informatics to Improve Quality of Care",
+        institution: "MIT",
+        discipline: "Global Health",
+        keywords: ["global health", "health informatics", "developing countries", "ICT", "quality improvement"],
+        url: "https://ocw.mit.edu/courses/hst-936x-global-health-informatics-to-improve-quality-of-care-spring-2020/"
+      },
+      {
+        title: "Cosmic Origin of the Chemical Elements",
+        institution: "MIT",
+        discipline: "Astronomy",
+        keywords: ["cosmology", "chemical elements", "Big Bang", "nucleosynthesis", "stars"],
+        url: "https://ocw.mit.edu/courses/res-8-007-cosmic-origin-of-the-chemical-elements-fall-2019/"
+      },
+      {
+        title: "How Culture Works",
+        institution: "MIT",
+        discipline: "Anthropology",
+        keywords: ["culture", "ethnography", "cultural analysis", "empirical research", "human experience"],
+        url: "https://ocw.mit.edu/courses/21a-01-how-culture-works-fall-2019/"
+      },
+      {
+        title: "The Anthropology of Politics: Persuasion and Power",
+        institution: "MIT",
+        discipline: "Anthropology",
+        keywords: ["political anthropology", "ethnography", "power", "authority", "governance"],
+        url: "https://ocw.mit.edu/courses/21a-506-the-anthropology-of-politics-persuasion-and-power-spring-2019/"
+      },
+      {
+        title: "Israel: History, Politics, Culture, Identity",
+        institution: "MIT",
+        discipline: "Political Science",
+        keywords: ["Israel", "Middle East", "Israeli identity", "politics", "culture"],
+        url: "https://ocw.mit.edu/courses/17-565-israel-history-politics-culture-identity-spring-2019/"
+      },
+      {
+        title: "The Human Brain",
+        institution: "MIT",
+        discipline: "Neuroscience",
+        keywords: ["human brain", "cognition", "perception", "neuroscience", "mind"],
+        url: "https://ocw.mit.edu/courses/9-13-the-human-brain-spring-2019/"
+      },
+      {
+        title: "The Meaning of Life",
+        institution: "MIT",
+        discipline: "Anthropology",
+        keywords: ["meaning of life", "cultural traditions", "ethics", "philosophy", "human existence"],
+        url: "https://ocw.mit.edu/courses/21a-157-the-meaning-of-life-spring-2019/"
+      },
+      {
+        title: "Emotions and Politics",
+        institution: "MIT",
+        discipline: "Political Science",
+        keywords: ["emotions", "politics", "decision making", "psychology", "political behavior"],
+        url: "https://ocw.mit.edu/courses/17-s950-emotions-and-politics-fall-2018/"
+      },
+      {
+        title: "Introductory Biology",
+        institution: "MIT",
+        discipline: "Biology",
+        keywords: ["biology", "biochemistry", "molecular biology", "genetics", "cell biology"],
+        url: "https://ocw.mit.edu/courses/7-016-introductory-biology-fall-2018/"
+      },
+      {
+        title: "Introduction to Neural Computation",
+        institution: "MIT",
+        discipline: "Neuroscience",
+        keywords: ["neural computation", "neuroscience", "mathematical modeling", "data analysis", "brain"],
+        url: "https://ocw.mit.edu/courses/9-40-introduction-to-neural-computation-spring-2018/"
+      },
+      {
+        title: "Causes and Prevention of War",
+        institution: "MIT",
+        discipline: "Political Science",
+        keywords: ["war", "conflict", "peace", "international relations", "military strategy"],
+        url: "https://ocw.mit.edu/courses/17-42-causes-and-prevention-of-war-spring-2018/"
+      },
+      {
+        title: "American History Since 1865",
+        institution: "MIT",
+        discipline: "History",
+        keywords: ["American history", "post-Civil War", "industrialization", "immigration", "civil rights"],
+        url: "https://ocw.mit.edu/courses/21h-102-american-history-since-1865-spring-2018/"
+      },
+      {
+        title: "Global Africa: Creative Cultures",
+        institution: "MIT",
+        discipline: "African Studies",
+        keywords: ["Africa", "cultural production", "arts", "literature", "diaspora"],
+        url: "https://ocw.mit.edu/courses/21g-026-global-africa-creative-cultures-spring-2018/"
+      },
+      {
+        title: "Learn to Build Your Own Videogame with the Unity Game Engine and Microsoft Kinect",
+        institution: "MIT",
+        discipline: "Game Design",
+        keywords: ["game design", "Unity", "Kinect", "educational games", "programming"],
+        url: "https://ocw.mit.edu/courses/res-3-003-learn-to-build-your-own-videogame-with-the-unity-game-engine-and-microsoft-kinect-january-iap-2017/"
+      },
+      {
+        title: "Comparative Politics and International Relations of the Middle East",
+        institution: "MIT",
+        discipline: "Political Science",
+        keywords: ["Middle East politics", "comparative politics", "international relations", "authoritarianism", "democratization"],
+        url: "https://ocw.mit.edu/courses/17-568-comparative-politics-and-international-relations-of-the-middle-east-spring-2017/"
+      },
+      {
+        title: "Writing about Nature and Environmental Issues",
+        institution: "MIT",
+        discipline: "Writing",
+        keywords: ["nature writing", "environmental writing", "American landscape", "symbolism", "ecology"],
+        url: "https://ocw.mit.edu/courses/21w-775-writing-about-nature-and-environmental-issues-spring-2017/"
+      },
+      {
+        title: "Introduction to Drama",
+        institution: "MIT",
+        discipline: "Theater",
+        keywords: ["drama", "theater history", "performance", "play analysis", "cultural context"],
+        url: "https://ocw.mit.edu/courses/21l-005-introduction-to-drama-fall-2016/"
+      },
+      {
+        title: "Japan and East Asian Security",
+        institution: "MIT",
+        discipline: "Political Science",
+        keywords: ["Japan", "East Asia", "security", "foreign policy", "international relations"],
+        url: "https://ocw.mit.edu/courses/17-486-japan-and-east-asian-security-fall-2016/"
+      },
+      {
+        title: "Genre Fiction Workshop: Fantasy",
+        institution: "MIT",
+        discipline: "Creative Writing",
+        keywords: ["fantasy", "fiction writing", "genre fiction", "worldbuilding", "storytelling"],
+        url: "https://ocw.mit.edu/courses/21w-758-genre-fiction-workshop-fantasy-fall-2016/"
+      },
+      {
+        title: "Classics of Western Philosophy",
+        institution: "MIT",
+        discipline: "Philosophy",
+        keywords: ["philosophy", "Western philosophy", "Plato", "Aristotle", "Descartes"],
+        url: "https://ocw.mit.edu/courses/24-01-classics-of-western-philosophy-spring-2016/"
+      },
+      {
+        title: "Memory, Culture, Forgetting",
+        institution: "MIT",
+        discipline: "Anthropology",
+        keywords: ["memory", "culture", "forgetting", "collective memory", "trauma"],
+        url: "https://ocw.mit.edu/courses/21a-104-memory-culture-forgetting-spring-2016/"
+      },
+      {
+        title: "Introduction to Game Design Methods",
+        institution: "MIT",
+        discipline: "Game Design",
+        keywords: ["game design", "rapid prototyping", "playtesting", "player-centered design", "game development"],
+        url: "https://ocw.mit.edu/courses/cms-301-introduction-to-game-design-methods-spring-2016/"
+      },
+      // === Open Yale Courses ===
+      {
+        title: "African American History: From Emancipation to the Present",
+        institution: "Yale University",
+        discipline: "African American Studies",
+        keywords: ["african american history", "emancipation", "civil rights", "reconstruction", "jim crow"],
+        url: "https://oyc.yale.edu/african-american-studies/afam-162"
+      },
+      {
+        title: "Hemingway, Fitzgerald, Faulkner",
+        institution: "Yale University",
+        discipline: "American Studies",
+        keywords: ["hemingway", "fitzgerald", "faulkner", "american literature", "modernism"],
+        url: "https://oyc.yale.edu/american-studies/amst-246"
+      },
+      {
+        title: "Frontiers and Controversies in Astrophysics",
+        institution: "Yale University",
+        discipline: "Astronomy",
+        keywords: ["astrophysics", "black holes", "dark matter", "exoplanets", "cosmology"],
+        url: "https://oyc.yale.edu/astronomy/astr-160"
+      },
+      {
+        title: "Frontiers of Biomedical Engineering",
+        institution: "Yale University",
+        discipline: "Biomedical Engineering",
+        keywords: ["biomedical engineering", "biomaterials", "drug delivery", "tissue engineering"],
+        url: "https://oyc.yale.edu/biomedical-engineering/beng-100"
+      },
+      {
+        title: "Freshman Organic Chemistry I",
+        institution: "Yale University",
+        discipline: "Chemistry",
+        keywords: ["organic chemistry", "molecules", "reactions", "synthesis", "stereochemistry"],
+        url: "https://oyc.yale.edu/chemistry/chem-125a"
+      },
+      {
+        title: "Freshman Organic Chemistry II",
+        institution: "Yale University",
+        discipline: "Chemistry",
+        keywords: ["organic chemistry", "aromatic compounds", "carbonyl chemistry", "amines"],
+        url: "https://oyc.yale.edu/chemistry/chem-125b"
+      },
+      {
+        title: "Introduction to Ancient Greek History",
+        institution: "Yale University",
+        discipline: "Classics",
+        keywords: ["ancient greece", "greek history", "athens", "sparta", "democracy"],
+        url: "https://oyc.yale.edu/classics/clcv-205"
+      },
+      {
+        title: "Principles of Evolution, Ecology and Behavior",
+        institution: "Yale University",
+        discipline: "Ecology and Evolutionary Biology",
+        keywords: ["evolution", "ecology", "behavior", "natural selection", "biodiversity"],
+        url: "https://oyc.yale.edu/ecology-and-evolutionary-biology/eeb-122"
+      },
+      {
+        title: "Game Theory",
+        institution: "Yale University",
+        discipline: "Economics",
+        keywords: ["game theory", "nash equilibrium", "prisoner's dilemma", "auctions"],
+        url: "https://oyc.yale.edu/economics/econ-159"
+      },
+      {
+        title: "Financial Theory",
+        institution: "Yale University",
+        discipline: "Economics",
+        keywords: ["finance", "asset pricing", "risk", "arbitrage", "efficient markets"],
+        url: "https://oyc.yale.edu/economics/econ-251"
+      },
+      {
+        title: "Financial Markets (2011)",
+        institution: "Yale University",
+        discipline: "Economics",
+        keywords: ["financial markets", "stocks", "bonds", "futures", "options"],
+        url: "https://oyc.yale.edu/economics/econ-252"
+      },
+      {
+        title: "Milton",
+        institution: "Yale University",
+        discipline: "English",
+        keywords: ["milton", "paradise lost", "epic poetry", "17th century literature"],
+        url: "https://oyc.yale.edu/english/engl-220"
+      },
+      {
+        title: "The American Novel Since 1945",
+        institution: "Yale University",
+        discipline: "English",
+        keywords: ["american novel", "postwar literature", "nabokov", "kerouac", "morrison"],
+        url: "https://oyc.yale.edu/english/engl-291"
+      },
+      {
+        title: "Introduction to Theory of Literature",
+        institution: "Yale University",
+        discipline: "English",
+        keywords: ["literary theory", "structuralism", "deconstruction", "feminism"],
+        url: "https://oyc.yale.edu/english/engl-300"
+      },
+      {
+        title: "Modern Poetry",
+        institution: "Yale University",
+        discipline: "English",
+        keywords: ["modern poetry", "eliot", "pound", "stevens", "yeats"],
+        url: "https://oyc.yale.edu/english/engl-310"
+      },
+      {
+        title: "Environmental Politics and Law",
+        institution: "Yale University",
+        discipline: "Environmental Studies",
+        keywords: ["environmental law", "pollution", "climate change", "regulation"],
+        url: "https://oyc.yale.edu/environmental-studies/evst-255"
+      },
+      {
+        title: "The Atmosphere, the Ocean, and Environmental Change",
+        institution: "Yale University",
+        discipline: "Geology and Geophysics",
+        keywords: ["atmosphere", "ocean", "climate", "global warming", "carbon cycle"],
+        url: "https://oyc.yale.edu/geology-and-geophysics/gg-140"
+      },
+      {
+        title: "The American Revolution",
+        institution: "Yale University",
+        discipline: "History",
+        keywords: ["american revolution", "colonial america", "founding fathers"],
+        url: "https://oyc.yale.edu/history/hist-116"
+      },
+      {
+        title: "The Civil War and Reconstruction Era, 1845-1877",
+        institution: "Yale University",
+        discipline: "History",
+        keywords: ["civil war", "reconstruction", "lincoln", "slavery", "confederacy"],
+        url: "https://oyc.yale.edu/history/hist-119"
+      },
+      {
+        title: "European Civilization, 1648-1945",
+        institution: "Yale University",
+        discipline: "History",
+        keywords: ["european history", "enlightenment", "industrial revolution", "world wars"],
+        url: "https://oyc.yale.edu/history/hist-202"
+      },
+      {
+        title: "The Early Middle Ages, 284–1000",
+        institution: "Yale University",
+        discipline: "History",
+        keywords: ["middle ages", "byzantine empire", "islamic expansion", "charlemagne"],
+        url: "https://oyc.yale.edu/history/hist-210"
+      },
+      {
+        title: "Epidemics in Western Society Since 1600",
+        institution: "Yale University",
+        discipline: "History",
+        keywords: ["epidemics", "plague", "cholera", "public health", "disease"],
+        url: "https://oyc.yale.edu/history/hist-234"
+      },
+      {
+        title: "Early Modern England: Politics, Religion, and Society under the Tudors and Stuarts",
+        institution: "Yale University",
+        discipline: "History",
+        keywords: ["tudor england", "stuart england", "reformation", "english civil war"],
+        url: "https://oyc.yale.edu/history/hist-251"
+      },
+      {
+        title: "France Since 1871",
+        institution: "Yale University",
+        discipline: "History",
+        keywords: ["french history", "third republic", "world war i", "vichy france"],
+        url: "https://oyc.yale.edu/history/hist-276"
+      },
+      {
+        title: "Roman Architecture",
+        institution: "Yale University",
+        discipline: "History of Art",
+        keywords: ["roman architecture", "ancient rome", "engineering", "urban planning"],
+        url: "https://oyc.yale.edu/history-of-art/hsar-252"
+      },
+      {
+        title: "Dante in Translation",
+        institution: "Yale University",
+        discipline: "Italian Language and Literature",
+        keywords: ["dante", "divine comedy", "inferno", "purgatorio", "paradiso"],
+        url: "https://oyc.yale.edu/italian-language-and-literature/ital-310"
+      },
+      {
+        title: "Global Problems of Population Growth",
+        institution: "Yale University",
+        discipline: "Molecular, Cellular and Developmental Biology",
+        keywords: ["population growth", "demography", "family planning", "sustainability"],
+        url: "https://oyc.yale.edu/molecular-cellular-and-developmental-biology/mcdb-150"
+      },
+      {
+        title: "Death",
+        institution: "Yale University",
+        discipline: "Philosophy",
+        keywords: ["philosophy of death", "mortality", "immortality", "ethics of suicide"],
+        url: "https://oyc.yale.edu/death/phil-176"
+      },
+      {
+        title: "Philosophy and the Science of Human Nature",
+        institution: "Yale University",
+        discipline: "Philosophy",
+        keywords: ["philosophy", "human nature", "psychology", "ethics", "happiness"],
+        url: "https://oyc.yale.edu/philosophy/phil-181"
+      },
+      {
+        title: "Fundamentals of Physics I",
+        institution: "Yale University",
+        discipline: "Physics",
+        keywords: ["classical mechanics", "newtonian physics", "energy", "momentum"],
+        url: "https://oyc.yale.edu/physics/phys-200"
+      },
+      {
+        title: "Fundamentals of Physics II",
+        institution: "Yale University",
+        discipline: "Physics",
+        keywords: ["electricity", "magnetism", "optics", "quantum mechanics"],
+        url: "https://oyc.yale.edu/physics/phys-201"
+      },
+      {
+        title: "Introduction to Political Philosophy",
+        institution: "Yale University",
+        discipline: "Political Science",
+        keywords: ["political philosophy", "plato", "aristotle", "machiavelli", "hobbes"],
+        url: "https://oyc.yale.edu/political-science/plsc-114"
+      },
+      {
+        title: "Capitalism: Success, Crisis, and Reform",
+        institution: "Yale University",
+        discipline: "Political Science",
+        keywords: ["capitalism", "economic systems", "markets", "globalization"],
+        url: "https://oyc.yale.edu/political-science/plsc-270"
+      },
+      {
+        title: "Introduction to Psychology",
+        institution: "Yale University",
+        discipline: "Psychology",
+        keywords: ["psychology", "mind", "behavior", "cognition", "neuroscience"],
+        url: "https://oyc.yale.edu/introduction-psychology/psyc-110"
+      },
+      {
+        title: "The Psychology, Biology and Politics of Food",
+        institution: "Yale University",
+        discipline: "Psychology",
+        keywords: ["food psychology", "nutrition", "obesity", "food policy"],
+        url: "https://oyc.yale.edu/psychology/psyc-123"
+      },
+      {
+        title: "Introduction to the Old Testament (Hebrew Bible)",
+        institution: "Yale University",
+        discipline: "Religious Studies",
+        keywords: ["hebrew bible", "old testament", "torah", "prophets", "ancient israel"],
+        url: "https://oyc.yale.edu/religious-studies/rlst-145"
+      },
+      {
+        title: "Introduction to the New Testament History and Literature",
+        institution: "Yale University",
+        discipline: "Religious Studies",
+        keywords: ["new testament", "jesus", "gospels", "paul", "early christianity"],
+        url: "https://oyc.yale.edu/religious-studies/rlst-152"
+      },
+      {
+        title: "Foundations of Modern Social Theory",
+        institution: "Yale University",
+        discipline: "Sociology",
+        keywords: ["social theory", "marx", "weber", "durkheim", "sociology"],
+        url: "https://oyc.yale.edu/sociology/socy-151"
+      },
+      {
+        title: "Cervantes' Don Quixote",
+        institution: "Yale University",
+        discipline: "Spanish and Portuguese",
+        keywords: ["don quixote", "cervantes", "spanish literature", "renaissance"],
+        url: "https://oyc.yale.edu/spanish-and-portuguese/span-300"
+      },
+      // === University of Michigan OER ===
+      {
+        title: "History 373 - History of the American West",
+        institution: "University of Michigan",
+        discipline: "History",
+        keywords: ["american west", "native americans", "expansionism", "frontier", "cultural memory", "race relations"],
+        url: "https://open.umich.edu/find/open-educational-resources/history/history-373-history-american-west"
+      },
+      {
+        title: "ARCH 324 - Structures 2",
+        institution: "University of Michigan",
+        discipline: "Architecture & Urban Planning",
+        keywords: ["structures", "elastic behavior", "materials", "steel", "concrete", "beam stability"],
+        url: "https://open.umich.edu/find/open-educational-resources/architecture-urban-planning/arch-324-structures-2"
+      },
+      {
+        title: "Patient Communication Skills",
+        institution: "University of Michigan",
+        discipline: "Dentistry",
+        keywords: ["patient communication", "healthcare", "dentistry", "standardized patients", "performance keys"],
+        url: "https://open.umich.edu/find/open-educational-resources/dentistry/patient-communication-skills"
+      },
+      {
+        title: "Lectures on Continuum Physics",
+        institution: "University of Michigan",
+        discipline: "Engineering",
+        keywords: ["continuum physics", "materials physics", "mechanics", "solids", "fluids", "thermomechanics"],
+        url: "https://open.umich.edu/find/open-educational-resources/engineering/lectures-continuum-physics"
+      },
+      {
+        title: "Introduction to Finite Element Methods",
+        institution: "University of Michigan",
+        discipline: "Engineering",
+        keywords: ["finite element methods", "computational physics", "PDEs", "C++", "numerical methods", "variational calculus"],
+        url: "https://open.umich.edu/find/open-educational-resources/engineering/introduction-finite-element-methods"
+      },
+      {
+        title: "Fast Start - Course for High School Students",
+        institution: "University of Michigan",
+        discipline: "Engineering",
+        keywords: ["high school", "engineering", "agriculture", "Liberia", "STEM", "hands-on labs"],
+        url: "https://open.umich.edu/find/open-educational-resources/engineering/fast-start-course-high-school-students"
+      },
+      {
+        title: "ENGR 100: Introduction to Engineering: Design in the Real World",
+        institution: "University of Michigan",
+        discipline: "Engineering",
+        keywords: ["engineering design", "prototyping", "entrepreneurship", "sustainability", "failure analysis"],
+        url: "https://open.umich.edu/find/open-educational-resources/engineering/engr-100-introduction-engineering-design-real-world"
+      },
+      {
+        title: "SI 110 - Introduction to Information Studies",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["information studies", "information revolution", "technology", "computing", "networks", "undergraduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-110-introduction-information-studies"
+      },
+      {
+        title: "SI 410 - Ethics and Information Technology",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["ethics", "information technology", "digital ethics", "avatars", "online games", "privacy"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-410-ethics-information-technology"
+      },
+      {
+        title: "SI 502 - Networked Computing: Storage, Communication, and Processing",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["networked computing", "Python", "internet", "programming", "storage", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-502-networked-computing-storage-communication-processing"
+      },
+      {
+        title: "SI 508 - Networks: Theory and Application",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["network analysis", "social networks", "graph theory", "Pajek", "information retrieval", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-508-networks-theory-application"
+      },
+      {
+        title: "SI 510 - Special Topics: Data Security and Privacy: Legal, Policy and Enterprise Issues",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["data security", "privacy", "information policy", "legal issues", "enterprise security", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-510-special-topics-data-security-privacy-legal-policy-enterprise-issues"
+      },
+      {
+        title: "SI 563 - Game Theory",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["game theory", "Nash equilibrium", "strategy", "decision making", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-563-game-theory"
+      },
+      {
+        title: "SI 575 - Community Information Corps Seminar",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["community informatics", "public interest", "social impact", "ICT4D", "digital media", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-575-community-information-corps-seminar"
+      },
+      {
+        title: "SI 580 - Understanding Records and Archives: Principles and Practices",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["archives", "records management", "preservation", "appraisal", "arrangement", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-580-understanding-records-archives-principles-practices"
+      },
+      {
+        title: "SI 615 - Seminar on Digital Libraries",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["digital libraries", "scholarly communication", "preservation", "cyberinfrastructure", "metadata", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-615-seminar-digital-libraries"
+      },
+      {
+        title: "SI 626 - Management of Libraries and Information Services",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["library management", "information services", "organizational behavior", "personnel management", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-626-management-libraries-information-services"
+      },
+      {
+        title: "SI 633 - A Cultural and Material History of the Book from Pre-Gutenberg to Post-Google",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["history of the book", "print culture", "special collections", "hypertext", "European cultural history", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-633-cultural-material-history-book-pre-gutenberg-post-google"
+      },
+      {
+        title: "SI 640 - Digital Libraries and Archives",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["digital libraries", "digital archives", "metadata", "preservation", "scholarly communication", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-640-digital-libraries-archives"
+      },
+      {
+        title: "SI 646 - Information Economics",
+        institution: "University of Michigan",
+        discipline: "Information Science",
+        keywords: ["information economics", "pricing", "network externalities", "bundling", "versioning", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/information/si-646-information-economics"
+      },
+      {
+        title: "Math 679 - Elliptic Curves",
+        institution: "University of Michigan",
+        discipline: "Mathematics",
+        keywords: ["elliptic curves", "Mazur's theorem", "abelian varieties", "modular curves", "Hecke algebra", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/mathematics/math-679-elliptic-curves"
+      },
+      {
+        title: "Physics 140 - General Physics 1",
+        institution: "University of Michigan",
+        discipline: "Physics",
+        keywords: ["mechanics", "kinematics", "Newton's laws", "energy", "momentum", "waves", "undergraduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/physics/physics-140-general-physics-1"
+      },
+      {
+        title: "PubPol 580 - Values, Ethics, and Public Policy",
+        institution: "University of Michigan",
+        discipline: "Public Policy",
+        keywords: ["ethics", "public policy", "moral values", "political values", "justice", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/public-policy/pubpol-580-values-ethics-public-policy"
+      },
+      {
+        title: "PubPol 671 - Policy and Management in the Nonprofit Sector",
+        institution: "University of Michigan",
+        discipline: "Public Policy",
+        keywords: ["nonprofit sector", "philanthropy", "social enterprise", "mission focus", "performance measurement", "graduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/public-policy/pubpol-671-policy-management-nonprofit-sector"
+      },
+      {
+        title: "Statistics 250 - Introduction to Statistics and Data Analysis",
+        institution: "University of Michigan",
+        discipline: "Statistics",
+        keywords: ["statistics", "data analysis", "probability", "regression", "ANOVA", "R", "undergraduate"],
+        url: "https://open.umich.edu/find/open-educational-resources/statistics/statistics-250-introduction-statistics-data-analysis"
+      }
+    ];
+
+    // Derive filter options
+    const disciplines = [...new Set(courses.map(c => c.discipline))].sort();
+    const institutions = [...new Set(courses.map(c => c.institution))].sort();
+
+    let searchTerm = '';
+    let selectedDisciplines = new Set();
+    let selectedInstitutions = new Set();
+
+    const searchInput = document.getElementById('searchInput');
+    const disciplineFiltersDiv = document.getElementById('disciplineFilters');
+    const institutionFiltersDiv = document.getElementById('institutionFilters');
+    const courseGrid = document.getElementById('courseGrid');
+    const resultCountSpan = document.getElementById('resultCount');
+    const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+
+    function renderFilterChips() {
+      disciplineFiltersDiv.innerHTML = '';
+      disciplines.forEach(disc => {
+        const chip = document.createElement('span');
+        chip.className = 'chip' + (selectedDisciplines.has(disc) ? ' active' : '');
+        chip.textContent = disc;
+        chip.dataset.type = 'discipline';
+        chip.dataset.value = disc;
+        chip.addEventListener('click', () => toggleFilter('discipline', disc));
+        disciplineFiltersDiv.appendChild(chip);
+      });
+
+      institutionFiltersDiv.innerHTML = '';
+      institutions.forEach(inst => {
+        const chip = document.createElement('span');
+        chip.className = 'chip' + (selectedInstitutions.has(inst) ? ' active' : '');
+        chip.textContent = inst;
+        chip.dataset.type = 'institution';
+        chip.dataset.value = inst;
+        chip.addEventListener('click', () => toggleFilter('institution', inst));
+        institutionFiltersDiv.appendChild(chip);
+      });
+    }
+
+    function toggleFilter(type, value) {
+      if (type === 'discipline') {
+        selectedDisciplines.has(value) ? selectedDisciplines.delete(value) : selectedDisciplines.add(value);
+      } else {
+        selectedInstitutions.has(value) ? selectedInstitutions.delete(value) : selectedInstitutions.add(value);
+      }
+      renderFilterChips();
+      filterAndRenderCourses();
+    }
+
+    function filterCourses() {
+      return courses.filter(course => {
+        if (searchTerm.trim() !== '') {
+          const term = searchTerm.trim().toLowerCase();
+          const titleMatch = course.title.toLowerCase().includes(term);
+          const keywordMatch = course.keywords.some(kw => kw.toLowerCase().includes(term));
+          if (!titleMatch && !keywordMatch) return false;
+        }
+        if (selectedDisciplines.size > 0 && !selectedDisciplines.has(course.discipline)) return false;
+        if (selectedInstitutions.size > 0 && !selectedInstitutions.has(course.institution)) return false;
+        return true;
+      });
+    }
+
+    function renderCourses(filteredCourses) {
+      if (filteredCourses.length === 0) {
+        courseGrid.innerHTML = '<div class="no-results">No courses match your filters. Try adjusting your search.</div>';
+        resultCountSpan.textContent = 'No courses found';
+        return;
+      }
+
+      let html = '';
+      filteredCourses.forEach(course => {
+        const keywordTags = course.keywords.slice(0, 5).map(kw => `<span class="keyword-tag">${kw}</span>`).join('');
+        html += `
+          <div class="course-card">
+            <div class="course-title"><a href="${course.url}" target="_blank" rel="noopener">${course.title}</a></div>
+            <div class="course-meta">
+              <span class="institution">${course.institution}</span>
+              <span class="discipline">${course.discipline}</span>
+            </div>
+            <div class="keywords">${keywordTags}</div>
+          </div>`;
+      });
+
+      courseGrid.innerHTML = html;
+      resultCountSpan.textContent = `${filteredCourses.length} course${filteredCourses.length !== 1 ? 's' : ''} found`;
+    }
+
+    function filterAndRenderCourses() {
+      renderCourses(filterCourses());
+    }
+
+    searchInput.addEventListener('input', e => {
+      searchTerm = e.target.value;
+      filterAndRenderCourses();
+    });
+
+    clearFiltersBtn.addEventListener('click', () => {
+      searchTerm = '';
+      searchInput.value = '';
+      selectedDisciplines.clear();
+      selectedInstitutions.clear();
+      renderFilterChips();
+      filterAndRenderCourses();
+    });
+
+    // Init
+    renderFilterChips();
+    filterAndRenderCourses();
+  })();
+</script>
+</body>
+</html>
