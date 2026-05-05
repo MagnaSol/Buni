@@ -1,4 +1,4 @@
-Simple agreagator for openly available full university courses. 
+Simple aggregator for openly available full university courses. 
 
 RUN:
 Download HTML and open in your preferred browser (tested with Chrome, Edge, and Firefox, but should work in almost all systems) 
